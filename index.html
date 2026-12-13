@@ -220,7 +220,7 @@ RKL | Elevator Company in Saudi Arabia |  RKL | WITTUR
   /* تنسيق قسم الكتالوجات */
 .catalog-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(4,minmax(0,1fr));
     gap: 25px;
 }
 
@@ -359,7 +359,42 @@ RKL | Elevator Company in Saudi Arabia |  RKL | WITTUR
   }
 }
 </script>
-<style>.rkl-wittur-spot{display:flex;align-items:center;gap:15px;text-align:right;margin:22px auto 0;padding:15px;border:1px solid #d4af37;border-radius:18px;background:linear-gradient(120deg,#102e25,#101611);color:white;text-decoration:none;max-width:560px;box-shadow:0 0 24px #d4af3730;position:relative;overflow:hidden}.rkl-wittur-spot img{width:65px;height:65px;object-fit:contain;background:white;border-radius:10px;padding:5px;flex:none}.rkl-wittur-spot small,.rkl-wittur-spot strong,.rkl-wittur-spot b,.rkl-wittur-names{display:block}.rkl-wittur-spot small{color:#a5e4c8;font-size:12px}.rkl-wittur-spot strong{font-size:clamp(15px,2vw,21px);line-height:1.5}.rkl-wittur-names{font-size:12px;color:#ddd;text-align:right}.rkl-wittur-spot b{color:#f0d37a;font-size:13px;margin-top:4px}.rkl-wittur-spot:hover{border-color:#fff;box-shadow:0 0 30px #d4af3760}.rkl-wittur-spot:focus-visible{outline:3px solid white}@media(max-width:600px){.hero-premium{height:auto;min-height:100svh;padding:100px 12px 35px}.hero-premium .glass-card{width:100%;padding:24px 16px}.rkl-wittur-spot{margin-top:16px;padding:10px;gap:10px}.rkl-wittur-spot img{width:48px;height:48px}.social-side-bar{left:5px;top:auto;bottom:12px;transform:none;gap:5px}.social-side-bar a{width:34px;height:34px;font-size:14px;border-radius:9px}}</style></head>
+<style>.rkl-wittur-spot{display:flex;align-items:center;gap:15px;text-align:right;margin:22px auto 0;padding:15px;border:1px solid #d4af37;border-radius:18px;background:linear-gradient(120deg,#102e25,#101611);color:white;text-decoration:none;max-width:560px;box-shadow:0 0 24px #d4af3730;position:relative;overflow:hidden}.rkl-wittur-spot img{width:65px;height:65px;object-fit:contain;background:white;border-radius:10px;padding:5px;flex:none}.rkl-wittur-spot small,.rkl-wittur-spot strong,.rkl-wittur-spot b,.rkl-wittur-names{display:block}.rkl-wittur-spot small{color:#a5e4c8;font-size:12px}.rkl-wittur-spot strong{font-size:clamp(15px,2vw,21px);line-height:1.5}.rkl-wittur-names{font-size:12px;color:#ddd;text-align:right}.rkl-wittur-spot b{color:#f0d37a;font-size:13px;margin-top:4px}.rkl-wittur-spot:hover{border-color:#fff;box-shadow:0 0 30px #d4af3760}.rkl-wittur-spot:focus-visible{outline:3px solid white}@media(max-width:600px){.hero-premium{height:auto;min-height:100svh;padding:100px 12px 35px}.hero-premium .glass-card{width:100%;padding:24px 16px}.rkl-wittur-spot{margin-top:16px;padding:10px;gap:10px}.rkl-wittur-spot img{width:48px;height:48px}.social-side-bar{left:5px;top:auto;bottom:12px;transform:none;gap:5px}.social-side-bar a{width:34px;height:34px;font-size:14px;border-radius:9px}}</style><style>
+#rkl-catalogs .catalog-grid{gap:16px}
+#rkl-catalogs .catalog-card{display:flex;flex-direction:column;align-items:center;padding:26px 16px;border-radius:18px}
+#rkl-catalogs .catalog-icon{font-size:2rem;margin-bottom:12px}
+#rkl-catalogs h3{font-size:1.05rem;margin:0 0 8px}
+#rkl-catalogs .catalog-card p{margin:0 0 22px;min-height:0;line-height:1.9}
+#rkl-catalogs .catalog-btn{margin-top:auto;padding:10px 16px;background:#087653;min-height:46px;justify-content:center;width:100%}
+#rkl-catalogs .email{background:#dfbf68;color:#151409!important}
+.rkl-end{background:linear-gradient(115deg,#081411,#0c0e0e 65%);border-top:1px solid #90753b;color:#ccd5d2;font-size:.94rem;line-height:1.9;padding:44px 6% 22px}
+.rkl-end-inner{max-width:1160px;margin:auto}
+.rkl-end-cols{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:32px}
+.rkl-end strong{display:block;color:#e3c16c;font-size:1.08rem;margin-bottom:10px}
+.rkl-end .rkl-mark{font:bold 34px/1.2 Arial;letter-spacing:4px}
+.rkl-end a{display:block;color:inherit;text-decoration:none;padding:4px 0;width:fit-content}
+.rkl-end a:hover,.rkl-end a:focus-visible{color:#52e5af;text-decoration:underline}
+.rkl-end i{width:24px;color:#dfbf68}
+.rkl-end-bottom{border-top:1px solid #ffffff24;margin-top:28px;padding-top:18px;display:flex;justify-content:space-between;align-items:center;font-size:.85rem;gap:12px;flex-wrap:wrap}
+@media(max-width:1300px){.rkl-end,#rkl-catalogs>div:first-child{padding-inline:86px!important}}
+@media(max-width:1150px){.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){
+.social-side-bar{display:none!important}
+.rkl-end,#rkl-catalogs>div:first-child{padding-inline:20px!important}
+.rkl-end-cols{grid-template-columns:1fr 1fr;gap:20px}
+.rkl-end-cols>div:first-child{grid-column:1/-1}
+.rkl-end{padding-bottom:96px}
+.rkl-end-bottom{justify-content:center}
+}
+@media(max-width:600px){
+.catalog-grid,.rkl-end-cols{grid-template-columns:1fr}
+#rkl-catalogs h2{font-size:1.65rem!important}
+.rkl-end{text-align:center}
+.rkl-end a{margin-inline:auto;padding-block:7px}
+.rkl-end-bottom{flex-direction:column}
+}
+</style>
+</head>
 <body>
 
  <div class="social-side-bar">
@@ -863,7 +898,7 @@ RKL | Elevator Company in Saudi Arabia |  RKL | WITTUR
     }
   </style>
 </section>
-<section id="rkl-catalogs" style="padding: 100px 0; background: #000;">
+<section id="rkl-catalogs" style="padding: 64px 0; background: #000;">
   <div style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
     <div style="text-align: center; margin-bottom: 60px;">
         <h2 style="color: var(--accent-gold); font-weight: 900; font-size: 2.5rem;">المكتبة الفنية والوثائق الرسمية</h2>
@@ -880,7 +915,7 @@ RKL | Elevator Company in Saudi Arabia |  RKL | WITTUR
 
       <div class="catalog-card">
         <div class="catalog-icon"><i class="fas fa-microchip"></i></div>
-        <h3>أنظمة التحكم والكنترول</h3>
+        <h3>أنظمة التحكم</h3>
         <p>المواصفات الفنية للوحات التحكم الذكية Fuji و Vertilift المعتمدة.</p>
         <a href="https://wa.me/966114774021?text=أرغب+في+الحصول+على+كتالوج+الكنترولات" class="catalog-btn">طلب المواصفات <i class="fab fa-whatsapp"></i></a>
       </div>
@@ -889,26 +924,49 @@ RKL | Elevator Company in Saudi Arabia |  RKL | WITTUR
         <div class="catalog-icon"><i class="fas fa-file-signature"></i></div>
         <h3>شهادات التصنيف والاعتماد</h3>
         <p>شهادات تصنيف المقاولين، اعتماد الدفاع المدني، وشهادات الجودة العالمية.</p>
-        <a href="mailto:admin@rkl.sa?subject=طلب وثائق الاعتماد" class="catalog-btn email">طلب الملف عبر الإيميل <i class="fas fa-envelope"></i></a>
+        <a href="mailto:admin@rkl.sa?subject=طلب وثائق الاعتماد" class="catalog-btn email">طلب عبر البريد <i class="fas fa-envelope"></i></a>
       </div>
 
       <div class="catalog-card">
         <div class="catalog-icon"><i class="fas fa-images"></i></div>
-        <h3>سابقة الأعمال (Portfolio)</h3>
+        <h3>سابقة الأعمال</h3>
         <p>استعرض صور وفيديوهات لأكثر من 450 مشروعاً تم إنجازها حول المملكة.</p>
-        <a href="https://wa.me/966114774021?text=أرغب+في+رؤية+سابقة+أعمال+المؤسسة" class="catalog-btn">مشاهدة الأعمال <i class="fab fa-whatsapp"></i></a>
+        <a href="https://wa.me/966114774021?text=أرغب+في+رؤية+سابقة+أعمال+المؤسسة" class="catalog-btn">طلب ملف الأعمال <i class="fab fa-whatsapp"></i></a>
       </div>
     </div>
   </div>
 </section>
-  <footer style="padding: 40px 0; border-top: 1px solid #222; text-align: center; opacity: 0.6; font-size: 0.8rem;">
-    <p>&copy; 2026 RKL | Riyadh Key Lifts. جميع الحقوق محفوظة.</p>
+  <footer class="rkl-end" dir="rtl">
+    <div class="rkl-end-inner">
+      <div class="rkl-end-cols">
+        <div>
+          <strong class="rkl-mark">RKL</strong>
+          مؤسسة آر كي ال للمصاعد والسلالم الكهربائية<br>
+          الرياض، المملكة العربية السعودية
+          <a href="https://rkl.sa/about-rkl.html">تعرّف على المؤسسة ←</a>
+        </div>
+        <div>
+          <strong>روابط سريعة</strong>
+          <a href="#services-grid">حلول المصاعد</a>
+          <a href="#map-projects">خريطة المشاريع</a>
+          <a href="wittur-oem-components.html">قطع غيار WITTUR</a>
+          <a href="#service-request">تقديم طلب خدمة</a>
+        </div>
+        <div>
+          <strong>تواصل معنا</strong>
+          <a href="tel:+966114774021"><i class="fas fa-phone"></i> <bdi dir="ltr">011 477 4021</bdi></a>
+          <a href="mailto:admin@rkl.sa"><i class="fas fa-envelope"></i> admin@rkl.sa</a>
+          <a href="https://wa.me/966114774021"><i class="fab fa-whatsapp"></i> مراسلة عبر واتساب</a>
+        </div>
+      </div>
+      <div class="rkl-end-bottom">
+        <span><bdi dir="ltr">© 2026 RKL</bdi> · جميع الحقوق محفوظة</span>
+        <a href="https://www.instagram.com/rklifts">Instagram</a>
+        <a href="https://www.linkedin.com/in/rkl-elevators-235417214">LinkedIn</a>
+        <a href="#top">العودة للأعلى ↑</a>
+      </div>
+    </div>
   </footer>
-  <div style="margin-top:15px;">
-  <a href="https://rkl.sa/about-rkl.html" style="color:#0fb67a; text-decoration:none; font-weight:600;">
-    تعرف على مؤسسة RKL للمصاعد في الرياض
-  </a>
-</div>
 
 <script>
 function generateRKLId() {
