@@ -1,0 +1,46 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>RKL | مركز العمليات</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#112941;font:16px/1.7 Tahoma,Arial}header{background:#102943;color:white;padding:18px 5%;display:flex;align-items:center;gap:18px}b[lang]{font:900 28px Arial;letter-spacing:2px;color:#54e0ca}main{width:min(1100px,92%);margin:30px auto}article,dialog,.box{background:white;border:1px solid #dbe4eb;border-radius:16px;padding:20px;margin-bottom:14px}dialog{width:min(520px,96%);color:inherit;margin:auto}dialog::backdrop{background:#10294399}button,input,select,textarea{font:inherit;border:1px solid #cad7e0;border-radius:9px;padding:9px 14px;max-width:100%}button{background:#076f68;color:white;border:0;cursor:pointer}button:disabled{opacity:.5}input:not([type=checkbox]),textarea{display:block;width:100%;margin:5px 0 14px}button.alt{background:#e6edf4;color:#163750}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.grow{flex:1;min-width:130px}h1,h2,h3,p{margin:6px 0 12px}small{color:#526b80}.red{color:#ad2839}.urgent{border-right:5px solid #c33444}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}article{overflow-wrap:anywhere}#login{max-width:430px;margin:9vh auto}strong{font-size:26px;display:block}#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#stats div{padding:14px}#msg{position:sticky;top:0;background:#fff0df;z-index:1}#msg:not(:empty){padding:12px}hr{border:1px solid #edf2f6}label{display:block;margin-bottom:10px}
+</style>
+<header><b lang="en">RKL</b> مركز العمليات <span class="grow"></span><button id="out" hidden class="alt">خروج</button></header>
+<main><div id="msg" role="alert"></div>
+<form id="login" class="box"><h2>دخول الإدارة</h2><p>استخدم حساب إدارة بوابة RKL.</p><label>البريد الإلكتروني<input id="mail" type="email" dir="ltr" required autocomplete="username"></label><label>كلمة المرور<input id="pw" type="password" dir="ltr" required autocomplete="current-password"></label><button>دخول</button></form>
+<section hidden id="desk"><div class="row"><h1 class="grow">طلبات الخدمة</h1><button id="refresh" class="alt">تحديث</button><button id="add">＋ تسجيل طلب</button></div>
+<p class="red">للطوارئ اتصل بالمناوب مباشرة. لا ترسل هذه اللوحة تنبيهات للفنيين.</p>
+<div id="stats"></div><div class="row"><input class="grow" id="search" placeholder="بحث بالمرجع أو المشروع أو الهاتف"><select id="filter"><option>المفتوحة</option><option>العاجلة</option><option>البوابة</option><option>المغلقة</option><option>الكل</option></select></div><small id="sync"></small><div id="list"></div></section></main>
+<dialog id="modal"><form id="entry"><h2>تسجيل طلب يدوي</h2><select id="channel"><option value="phone">الهاتف</option><option value="whatsapp">واتساب</option><option value="email">البريد</option><option value="web">الموقع</option></select>
+<label>العميل ووسيلة الاتصال<input id="contact" maxlength="200"></label><label>المشروع أو موقع المصعد<input id="site" maxlength="300"></label><label>نص الطلب<textarea id="body" required rows="4" maxlength="16000"></textarea></label><label class="red"><input id="urgent" type="checkbox"> بلاغ عاجل أو احتمال احتجاز</label><button>حفظ وتصنيف</button> <button class="alt" type="button" onclick="this.closest('dialog').close()">إلغاء</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id),url='https://zdjdetfbcruaywnudgry.supabase.co',apikey='sb_publishable_rEn2wL-L0NQmNElU5gXcgA_M8kHYhLR',stages=['جديد','تم الاستلام','قيد التنفيذ','مغلق'],channels={portal:'البوابة',phone:'هاتف',web:'الموقع',whatsapp:'واتساب',email:'بريد'};
+let token='',rows=[],busy=false,uid;
+async function request(path,data){
+let r=await fetch(url+path,{method:'POST',headers:{apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+if(!r.ok){if(r.status===401&&token) location.reload();throw Error(path.includes('auth')?'تعذر الدخول. تحقق من بيانات الحساب.':'تعذر إتمام الطلب. تحقق من الصلاحيات وحدّث القائمة قبل إعادة المحاولة.')}
+return r.status===204?null:r.json()}
+const rpc=(op,d={})=>request('/rest/v1/rpc/rkl_desk',{op,d});
+async function run(work){if(busy)return;busy=true;$('msg').textContent='';try{await work()}catch(e){let m=/[ء-ي]/.test(e.message)?e.message:'تعذر الاتصال. تحقق من حالة الطلب قبل إعادة المحاولة.';if($('modal').open)alert(m);else $('msg').textContent=m}finally{busy=false}}
+$('login').onsubmit=e=>{e.preventDefault();run(async()=>{token='';let s=await request('/auth/v1/token?grant_type=password',{email:$('mail').value.trim(),password:$('pw').value});$('pw').value='';token=s.access_token;await refresh()})};
+$('out').onclick=async()=>{try{await request('/auth/v1/logout?scope=local',{})}finally{location.reload()}};
+$('add').onclick=()=>{uid=crypto.randomUUID();$('entry').reset();$('modal').showModal()};
+$('entry').onsubmit=e=>{e.preventDefault();run(async()=>{let d={id:uid,urgent:$('urgent').checked};for(let k of ['contact','site','body','channel'])d[k]=$(k).value.trim();if(!d.body)return;await rpc('create',d);$('modal').close();$('search').value='';$('filter').selectedIndex=0;await refresh()})};
+async function refresh(){let v=await rpc('list');rows=v.tickets.concat(v.portal.map(t=>({...t,channel:'portal',stage:-1,category:t.kind,urgent:t.priority!=='normal'||/احتجاز|عالق|محبوس|طوار|trapped|stuck/i.test(t.body)}))).sort((a,b)=>Number(b.urgent)-Number(a.urgent)||Date.parse(b.created)-Date.parse(a.created));$('login').hidden=true;$('desk').hidden=$('out').hidden=false;$('sync').textContent='آخر تحديث يدوي '+new Date().toLocaleTimeString('ar-SA');draw()}
+function el(parent,tag,value,cls=''){let o=document.createElement(tag);o.textContent=value;o.className=cls;parent.append(o);return o}
+function draw(){
+let stats=$('stats'),list=$('list'),i=$('filter').selectedIndex;stats.replaceChildren();list.replaceChildren();
+let counts=[t=>t.stage<3,t=>t.urgent&&t.stage<3,t=>t.stage<0,t=>t.stage===3,()=>true];
+['مفتوحة','عاجلة','من البوابة'].forEach((s,j)=>el(el(stats,'div',s,'box '+(j===1?'red':'')),'strong',rows.filter(counts[j]).length));
+for(let t of rows.filter(counts[i]).filter(t=>Object.values(t).join(' ').toLowerCase().includes($('search').value.trim().toLowerCase()))){
+let a=el(list,'article','',t.urgent?'urgent':'');el(a,'small',[t.ref,channels[t.channel],new Date(t.created).toLocaleString('ar-EG'),t.status].filter(Boolean).join(' • '));
+el(a,'h3',(t.urgent?'عاجل • ':'')+[t.category,stages[t.stage]||'بانتظار فتح متابعة',t.site,t.city].filter(Boolean).join(' • '),t.urgent?'red':'');
+el(a,'pre',[t.contact,t.body,t.owner_name].filter(Boolean).join('\n'));
+if(t.stage<0){el(a,'button','فتح متابعة داخلية').onclick=()=>run(async()=>{await rpc('create',{id:t.id,channel:'portal',urgent:t.urgent});$('filter').selectedIndex=0;await refresh()});continue}
+let det=el(a,'details','');el(det,'summary','سجل المتابعة ومسودة الرد');let h=el(det,'div','');
+det.ontoggle=async()=>{if(!det.open)return;try{let events=await rpc('history',{id:t.id});h.replaceChildren();events.forEach(e=>el(h,'p',[new Date(e.ts).toLocaleString('ar-EG'),stages[e.stage],e.owner_name,e.note].join(' • ')))}catch{h.textContent='تعذر تحميل السجل'}};
+if(!t.urgent)el(det,'textarea','مرحبًا، شكرًا لتواصلكم مع RKL. رقم متابعة طلبكم '+t.ref+'، وحالته لدينا «'+stages[t.stage]+'».').readOnly=true;
+if(t.stage===3)continue;
+let f=el(a,'form','');let owner=el(f,'input','');owner.placeholder='اسم المسؤول';owner.required=true;owner.value=t.owner_name;owner.maxLength=120;let note=el(f,'input','');note.placeholder='تفاصيل الإجراء الفعلي';note.required=true;note.maxLength=2000;
+let safe;if(t.urgent&&t.stage===2){safe=el(el(f,'label','أؤكد التحقق من سلامة الركاب وانتهاء الخطر ','red'),'input','');safe.type='checkbox';safe.required=true}
+el(f,'button',['تأكيد الاستلام','بدء التنفيذ','إغلاق موثق'][t.stage]);f.onsubmit=e=>{e.preventDefault();run(async()=>{await rpc('advance',{id:t.id,rev:t.rev,note:note.value,owner:owner.value,safe:!!safe?.checked});await refresh()})}}
+if(!list.children.length)el(list,'p','لا توجد طلبات مطابقة.','box')}
+$('refresh').onclick=()=>run(refresh);$('filter').onchange=$('search').oninput=draw;
+</script></html>
