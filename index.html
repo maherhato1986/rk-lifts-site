@@ -617,61 +617,17 @@ html{scroll-padding-top:84px}
       <div class="form-wrapper">
         <div class="form-header">
            <img src="https://rkl.sa/public/images/logo.png" alt="RKL Logo">
-           <h3>نموذج طلب خدمة رسمي</h3>
-           <p>سيصل طلبك مباشرة للإدارة الفنية</p>
+           <h3>بوابة طلبات الخدمة الرسمية</h3>
+           <p>قدّم طلبك وتابع أعمالك في حساب واحد</p>
         </div>
 
-        <form action="https://formsubmit.co/admin@rkl.sa" method="POST" onsubmit="return handleServiceRequest(event)" id="requestForm">
-          
-          <div class="input-group">
-            <label>الاسم الكامل</label>
-            <input type="text" name="name" id="c_name" required placeholder="أدخل اسمك الكريم">
-          </div>
-
-          <div class="input-row">
-            <div class="input-group">
-              <label>رقم الجوال</label>
-              <input type="tel" name="phone" id="c_phone" required placeholder="05xxxxxxxx">
-            </div>
-            <div class="input-group">
-              <label>البريد الإلكتروني</label>
-              <input type="email" name="email" id="c_email" required placeholder="mail@example.com">
-            </div>
-          </div>
-
-          <div class="input-group">
-            <label>نوع الخدمة</label>
-            <select name="service_type" id="c_service" onchange="toggleVisitsFields()">
-              <option value="">اختر الخدمة...</option>
-              <option value="عقد صيانة دورية">عقد صيانة دورية</option>
-              <option value="توريد وتركيب جديد">توريد وتركيب جديد</option>
-              <option value="إصلاح عطل طارئ">إصلاح عطل طارئ</option>
-              <option value="تحديث وتطوير">تحديث وتطوير مصعد</option>
-            </select>
-          </div>
-
-          <div id="visits_box" class="input-group" style="display: none;">
-            <label>عدد الزيارات</label>
-            <select name="visits" id="c_visits">
-              <option value="6 زيارات (نصف سنوي)">6 زيارات (نصف سنوي)</option>
-              <option value="12 زيارة (سنوي)">12 زيارة (سنوي)</option>
-            </select>
-          </div>
-
-          <div class="input-group">
-            <label>التفاصيل</label>
-            <textarea name="message" id="c_desc" rows="3" placeholder="اكتب ملاحظاتك هنا..."></textarea>
-          </div>
-
-          <input type="hidden" name="_captcha" value="false">
-          <input type="hidden" name="request_id" id="c_id">
-
-          <button type="submit" class="submit-btn">
-            إرسال الطلب (واتساب + إيميل)
-          </button>
-          
-          <p class="form-footer-note">بضغطك على إرسال، سيتم إصدار رقم مرجعي لطلبك.</p>
-        </form>
+        <div class="portal-request-actions" dir="rtl">
+          <p style="color:#334155;line-height:1.9;margin:0 0 18px">قدّم طلب الصيانة أو قطع الغيار أو التوريد والتركيب عبر بوابة RKL. يمكنك إرفاق الصور والمخططات ومتابعة حالة الطلب والرقم المرجعي من حسابك.</p>
+          <a class="submit-btn" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none" href="https://portal.rkl.sa/?view=register">إنشاء حساب وتقديم طلب جديد</a>
+          <a style="display:block;padding:14px;text-align:center;text-decoration:underline;color:#075b43;font-weight:700" href="https://portal.rkl.sa/?view=login">لديك حساب؟ تسجيل الدخول</a>
+          <p class="form-footer-note" style="color:#475569">بعد الدخول، اختر New service request (طلب خدمة جديد) وحدّد نوع الخدمة وأرفق التفاصيل.</p>
+          <p style="text-align:center;color:#475569;font-size:.85rem;margin:16px 0 0">للاستفسارات أو الأعطال العاجلة: <a href="tel:+966114774021" style="color:#075b43;font-weight:700" dir="ltr">011 477 4021</a></p>
+        </div>
       </div>
 
     </div>
@@ -1057,47 +1013,7 @@ html{scroll-padding-top:84px}
     </div>
   </footer>
 
-<script>
-function generateRKLId() {
-  const now = new Date();
-  const dateStr = now.getFullYear().toString().slice(2) + 
-                  String(now.getMonth() + 1).padStart(2, '0') + 
-                  String(now.getDate()).padStart(2, '0');
-  const random = Math.floor(Math.random() * 900 + 100);
-  return `RKL-${dateStr}-${random}`;
-}
 
-function toggleVisitsFields() {
-  const service = document.getElementById('c_service').value;
-  const visitsBox = document.getElementById('visits_box');
-  if (service.includes("عقد صيانة")) {
-    visitsBox.style.display = "block";
-  } else {
-    visitsBox.style.display = "none";
-  }
-}
-
-function handleServiceRequest(e) {
-  const name = document.getElementById('c_name').value;
-  let phone = document.getElementById('c_phone').value;
-  const service = document.getElementById('c_service').value;
-  const requestId = generateRKLId();
-  
-  document.getElementById('c_id').value = requestId;
-
-  // تنظيف رقم الهاتف للواتساب
-  phone = phone.replace(/\D/g, '');
-  if (phone.startsWith('05')) phone = '966' + phone.substring(1);
-  else if (phone.startsWith('5')) phone = '966' + phone;
-
-  const msg = `مرحباً ${name} 👋\nتم استلام طلبك في *RKL للمصاعد*\n\n✅ رقم الطلب: ${requestId}\n🛠️ الخدمة: ${service}\n\nنحن بصدد مراجعة الطلب وسنتواصل معك قريباً.`;
-  
-  // فتح واتساب في نافذة جديدة
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
-  
-  return true; // للسماح لـ FormSubmit بإرسال الإيميل
-}
-</script>
  
   <script src="public/rkl-map.js"></script>
 <script defer src="/rkl-contact-float.js"></script>
