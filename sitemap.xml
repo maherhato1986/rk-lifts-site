@@ -3,6 +3,7 @@
 
   <url>
     <loc>https://rkl.sa/</loc>
+    <lastmod>2026-12-26</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -29,5 +30,7 @@
   <url><loc>https://rkl.sa/schindler-elevator-repair.html</loc></url>
   <url><loc>https://rkl.sa/otis-elevator-repair.html</loc></url>
   <url><loc>https://rkl.sa/kone-elevator-repair.html</loc></url>
-  <url><loc>https://rkl.sa/wittur-oem-components.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://rkl.sa/wittur-oem-components.html</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://rkl.sa/company-profile.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://rkl.sa/quote-request.html</loc><lastmod>2026-12-23</lastmod></url>
 </urlset>
