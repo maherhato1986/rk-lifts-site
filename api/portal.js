@@ -197,6 +197,19 @@ export default async function handler(req,res){
       await database.from('document_actions').insert({document_id:id,actor_id:actor.profile.id,action,note});await audit(database,actor,`document_${action}`,'document',id);return reply(res,200,{status:statuses[action]})
     }
     if(path.startsWith('/assets/qr/')&&req.method==='GET'){const token=path.split('/').pop(),{data}=await database.from('assets').select('id,asset_code,kind,status,buildings(name,projects(name,city))').eq('qr_token',token).single();return data?reply(res,200,{asset:data}):reply(res,404,{message:'Invalid elevator QR code.'})}
+    if(path==='/admin/client-directory'&&req.method==='GET'){
+      res.setHeader('Cache-Control','private, no-store, max-age=0');
+      res.setHeader('Vary','Authorization');
+      const actor=await secured(req,res,database,['admin']);if(!actor)return;
+      if(String(actor.profile.email||'').trim().toLowerCase()!=='admin@rkl.sa')return reply(res,403,{message:'This directory is restricted to the RKL administrator.'});
+      const offset=Number(req.query.offset||0),limit=500;
+      if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)return reply(res,400,{message:'Invalid page offset.'});
+      const {data,error,count}=await database.from('rkl_admin_contact_directory')
+        .select('kind,record_key,label,organization,email,phone,category,status,contact_policy,context,last_contact,review_date,source,note,source_date,imported_at',{count:'exact'})
+        .order('kind',{ascending:true}).order('record_key',{ascending:true}).range(offset,offset+limit-1);
+      if(error)throw error;
+      return reply(res,200,{records:data||[],total:count||0,nextOffset:offset+limit<(count||0)?offset+limit:null});
+    }
     if(path==='/admin/queue'&&req.method==='GET'){
       const actor=await secured(req,res,database,['supervisor','admin']);if(!actor)return;
       const [{data:requests,error:requestError},{data:documents,error:documentError},{data:technicalSubmissions,error:technicalError}]=await Promise.all([
