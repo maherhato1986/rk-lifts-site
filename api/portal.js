@@ -197,6 +197,36 @@ export default async function handler(req,res){
       await database.from('document_actions').insert({document_id:id,actor_id:actor.profile.id,action,note});await audit(database,actor,`document_${action}`,'document',id);return reply(res,200,{status:statuses[action]})
     }
     if(path.startsWith('/assets/qr/')&&req.method==='GET'){const token=path.split('/').pop(),{data}=await database.from('assets').select('id,asset_code,kind,status,buildings(name,projects(name,city))').eq('qr_token',token).single();return data?reply(res,200,{asset:data}):reply(res,404,{message:'Invalid elevator QR code.'})}
+
+    if(path==='/admin/crm'&&(req.method==='GET'||req.method==='POST')){
+      res.setHeader('Cache-Control','private, no-store, max-age=0');
+      res.setHeader('Vary','Authorization');
+      const actor=await secured(req,res,database,['admin']);if(!actor)return;
+      if(String(actor.profile.email||'').trim().toLowerCase()!=='admin@rkl.sa')return reply(res,403,{message:'RKL administrator only.'});
+      if(req.method==='GET'){
+        const offset=Number(req.query.offset||0),limit=500;
+        if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)return reply(res,400,{message:'Invalid page offset.'});
+        const {data,error,count}=await database.from('rkl_crm_items').select('*',{count:'exact'}).order('updated_at',{ascending:false}).order('id').range(offset,offset+limit-1);
+        if(error)throw error;
+        return reply(res,200,{items:data||[],total:count||0,nextOffset:offset+limit<(count||0)?offset+limit:null});
+      }
+      const b=req.body||{},str=(v)=>typeof v==='string'?v.trim():'';
+      const type=str(b.item_type),stage=str(b.stage),title=str(b.title),notes=str(b.notes),kind=str(b.contact_kind),key=str(b.contact_key),id=str(b.id),due=str(b.due_date);
+      const stages={profile:['prospect','active','inactive'],opportunity:['new','qualified','negotiation','won','lost'],quote:['draft','sent','accepted','declined','expired'],followup:['pending','completed','cancelled']};
+      const amount=b.amount_sar===null||b.amount_sar===''||b.amount_sar===undefined?null:Number(b.amount_sar);
+      if(!Object.hasOwn(stages,type)||!stages[type].includes(stage)||!title||title.length>200||notes.length>4000||!['email','phone','project'].includes(kind)||!key||key.length>500|| (id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) ||(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>=1e12))||(amount!==null&&!['quote','opportunity'].includes(type))||(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))||(type==='followup'&&!due))return reply(res,400,{message:'Invalid CRM item. Check the required fields.'});
+      const {data:contact,error:contactError}=await database.from('rkl_admin_contact_directory').select('kind,record_key').eq('kind',kind).eq('record_key',key).maybeSingle();
+      if(contactError)throw contactError;if(!contact)return reply(res,404,{message:'Contact no longer exists.'});
+      const values={contact_kind:kind,contact_key:key,item_type:type,title,stage,notes,amount_sar:amount,due_date:due||null,updated_at:new Date().toISOString()};
+      let q=database.from('rkl_crm_items');
+      if(id){q=q.update(values).eq('id',id).eq('item_type',type).eq('contact_kind',kind).eq('contact_key',key);}
+      else q=q.insert(values);
+      const {data,error}=await q.select('*').maybeSingle();
+      if(error?.code==='23505')return reply(res,409,{message:'A profile already exists for this contact. Open the existing profile.'});
+      if(error)throw error;if(!data)return reply(res,404,{message:'CRM item not found.'});
+      await audit(database,actor,id?'crm_update':'crm_create','rkl_crm_item',data.id,{item_type:type,stage});
+      return reply(res,id?200:201,{item:data});
+    }
     if(path==='/admin/client-directory'&&req.method==='GET'){
       res.setHeader('Cache-Control','private, no-store, max-age=0');
       res.setHeader('Vary','Authorization');
