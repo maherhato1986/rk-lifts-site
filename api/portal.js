@@ -198,6 +198,83 @@ export default async function handler(req,res){
     }
     if(path.startsWith('/assets/qr/')&&req.method==='GET'){const token=path.split('/').pop(),{data}=await database.from('assets').select('id,asset_code,kind,status,buildings(name,projects(name,city))').eq('qr_token',token).single();return data?reply(res,200,{asset:data}):reply(res,404,{message:'Invalid elevator QR code.'})}
 
+    if(path==='/admin/supplier-rfq'||path.match(/^\/admin\/supplier-rfq\/[^/]+\/attachment$/)){
+      res.setHeader('Cache-Control','private, no-store, max-age=0');
+      res.setHeader('Vary','Authorization');
+      const actor=await secured(req,res,database,['admin']);if(!actor)return;
+      if(String(actor.profile.email||'').trim().toLowerCase()!=='admin@rkl.sa')return reply(res,403,{message:'RKL administrator only.'});
+      const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+      const str=v=>typeof v==='string'?v.trim():'';
+      const validEmail=v=>/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v)&&v.length<=254;
+      const validWA=v=>/^\+[1-9][0-9]{7,14}$/.test(v);
+      const validUrl=v=>{try{return !v||['https:','http:'].includes(new URL(v).protocol)}catch{return false}};
+      const suppliers=()=>database.from('rkl_admin_supplier_directory');
+      const rfqs=()=>database.from('rkl_admin_supplier_rfqs');
+      const recipients=()=>database.from('rkl_admin_supplier_rfq_recipients');
+      const storage=()=>database.storage.from('rkl-supplier-rfq-private');
+      if(path.endsWith('/attachment')&&req.method==='GET'){
+        const id=path.split('/')[3];if(!uuid(id))return reply(res,400,{message:'Invalid request.'});
+        const {data,error}=await rfqs().select('attachment_path,attachment_name,attachment_mime').eq('id',id).maybeSingle();if(error)throw error;
+        if(!data?.attachment_path)return reply(res,404,{message:'Attachment not found.'});
+        const {data:blob,error:downloadError}=await storage().download(data.attachment_path);if(downloadError||!blob)throw downloadError||Error('Attachment could not be loaded.');
+        res.setHeader('Content-Type','application/octet-stream');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Disposition','attachment; filename="rfq-attachment"; filename*=UTF-8\'\''+encodeURIComponent(data.attachment_name));
+        return res.status(200).send(Buffer.from(await blob.arrayBuffer()));
+      }
+      if(path==='/admin/supplier-rfq'&&req.method==='GET'){
+        const [{data:s,error:se},{data:r,error:re}]=await Promise.all([
+          suppliers().select('id,name,country,city,categories,email,whatsapp,website,source_url,notes').order('name').limit(1000),
+          rfqs().select('id,reference,part,brand,model,quantity,description,attachment_name,created_at,rkl_admin_supplier_rfq_recipients(id,supplier_id,supplier_name,channel,recipient,status,sent_at,response_note,updated_at)').order('created_at',{ascending:false}).limit(100)
+        ]);if(se)throw se;if(re)throw re;
+        return reply(res,200,{suppliers:s||[],rfqs:r||[]});
+      }
+      if(path==='/admin/supplier-rfq'&&req.method==='POST'){
+        const b=req.body||{},action=str(b.action);
+        if(action==='saveSupplier'){
+          const name=str(b.name),country=str(b.country),city=str(b.city),email=str(b.email),whatsapp=str(b.whatsapp).replace(/[ ()-]/g,''),website=str(b.website),source_url=str(b.source_url),notes=str(b.notes);const categories=Array.isArray(b.categories)?b.categories.map(str).filter(Boolean):[];
+          if(!name||name.length>200||country.length>100||city.length>100||notes.length>1500||website.length>500||source_url.length>500||!validUrl(website)||!validUrl(source_url)||categories.length>20||categories.some(x=>x.length>80)||(email&&!validEmail(email))||(whatsapp&&!validWA(whatsapp))||(!email&&!whatsapp)||(b.id&&!uuid(b.id)))return reply(res,400,{message:'Check supplier name, contact information, and input lengths.'});
+          const fields={name,country,city,email,whatsapp,website,source_url,notes,categories,updated_at:new Date().toISOString()};
+          const {data,error}=await (b.id?suppliers().update(fields).eq('id',b.id):suppliers().insert(fields)).select('id').maybeSingle();
+          if(error?.code==='23505')return reply(res,409,{message:'Supplier already exists.'});if(error)throw error;if(!data)return reply(res,404,{message:'Supplier not found.'});
+          await audit(database,actor,'supplier_save','rkl_supplier',data.id);
+          return reply(res,200,{id:data.id});
+        }
+        if(action==='createRFQ'){
+          const part=str(b.part),brand=str(b.brand),model=str(b.model),description=str(b.description),quantity=Number(b.quantity);
+          const selected=b.selected;
+          if(!part||part.length>200||brand.length>100||model.length>160||description.length>3000||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000||!Array.isArray(selected)||!selected.length||selected.length>20||selected.some(x=>!uuid(x?.supplier_id)||!['email','whatsapp'].includes(x.channel))||new Set(selected.map(x=>x.supplier_id+':'+x.channel)).size!==selected.length)return reply(res,400,{message:'Check request fields and selected recipients.'});
+          const ids=[...new Set(selected.map(x=>x.supplier_id))];
+          const {data:matches,error:matchError}=await suppliers().select('id,name,email,whatsapp').in('id',ids);if(matchError)throw matchError;
+          if(matches.length!==ids.length)return reply(res,400,{message:'A selected supplier no longer exists.'});
+          const id=crypto.randomUUID(),reference='RKL-RFQ-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+id.slice(0,8).toUpperCase();
+          const rows=selected.map(x=>{const s=matches.find(y=>y.id===x.supplier_id);return {rfq_id:id,supplier_id:s.id,supplier_name:s.name,channel:x.channel,recipient:s[x.channel],status:'draft'}});
+          if(rows.some(x=>x.channel==='email'?!validEmail(x.recipient):!validWA(x.recipient)))return reply(res,400,{message:'Selected supplier contact is incomplete or invalid.'});
+          let attachment_name=null,attachment_path=null,attachment_mime=null;
+          if(b.attachment){
+            const a=b.attachment,name=str(a.name),type=str(a.type),base64=str(a.base64);
+            if(!name||name.length>180||/[\r\n\u0000]/.test(name)||!['image/jpeg','image/png','image/webp','application/pdf'].includes(type)||base64.length>2796204||!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))return reply(res,400,{message:'Use a JPEG, PNG, WebP or PDF attachment up to 2 MB.'});
+            const bytes=Buffer.from(base64,'base64'),magic=bytes.subarray(0,12),ok=type==='image/jpeg'?magic[0]===255&&magic[1]===216&&magic[2]===255:type==='image/png'?magic.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):type==='image/webp'?magic.subarray(0,4).toString()==='RIFF'&&magic.subarray(8,12).toString()==='WEBP':magic.subarray(0,5).toString()==='%PDF-';
+            if(!bytes.length||bytes.length>2097152||!ok)return reply(res,400,{message:'Attachment type or size does not match.'});
+            attachment_path=id+'/attachment';attachment_name=name;attachment_mime=type;
+            const {error:upError}=await storage().upload(attachment_path,bytes,{contentType:type,upsert:false});if(upError)throw upError;
+          }
+          const {error:createError}=await rfqs().insert({id,reference,part,brand,model,quantity,description,attachment_name,attachment_path,attachment_mime,created_by:actor.profile.id});
+          if(createError){if(attachment_path)await storage().remove([attachment_path]);throw createError;}
+          const {error:rowError}=await recipients().insert(rows);
+          if(rowError){await rfqs().delete().eq('id',id);if(attachment_path)await storage().remove([attachment_path]);throw rowError;}
+          await audit(database,actor,'supplier_rfq_draft','rkl_supplier_rfq',id,{recipient_count:rows.length});
+          return reply(res,201,{id,reference});
+        }
+        if(action==='updateRecipient'){
+          const id=str(b.id),status=str(b.status),response_note=str(b.response_note);
+          if(!uuid(id)||!['sent','replied','closed'].includes(status)||response_note.length>4000||(status==='replied'&&!response_note))return reply(res,400,{message:'Invalid recipient update.'});
+          const {data:existing,error:readError}=await recipients().select('status,sent_at').eq('id',id).maybeSingle();if(readError)throw readError;if(!existing)return reply(res,404,{message:'Recipient not found.'});
+          if((existing.status==='draft'&&status!=='sent'&&status!=='closed')||(existing.status==='closed')||(existing.status==='replied'&&status==='sent'))return reply(res,400,{message:'Invalid status transition.'});
+          const now=new Date().toISOString(),{error:updateError}=await recipients().update({status,response_note,sent_at:status==='sent'?(existing.sent_at||now):existing.sent_at,updated_at:now}).eq('id',id).eq('status',existing.status);
+          if(updateError)throw updateError;await audit(database,actor,'supplier_rfq_manual_'+status,'rkl_supplier_rfq_recipient',id);return reply(res,200,{ok:true});
+        }
+      }
+      return reply(res,405,{message:'Method not allowed.'});
+    }
     if(path==='/admin/crm'&&(req.method==='GET'||req.method==='POST')){
       res.setHeader('Cache-Control','private, no-store, max-age=0');
       res.setHeader('Vary','Authorization');
