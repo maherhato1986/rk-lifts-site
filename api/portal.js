@@ -212,6 +212,7 @@ export default async function handler(req,res){
       const rfqs=()=>database.from('rkl_admin_supplier_rfqs');
       const recipients=()=>database.from('rkl_admin_supplier_rfq_recipients');
       const storage=()=>database.storage.from('rkl-supplier-rfq-private');
+      const imageQueue=()=>database.from('rkl_admin_supplier_image_queue');
       if(path.endsWith('/attachment')&&req.method==='GET'){
         const id=path.split('/')[3];if(!uuid(id))return reply(res,400,{message:'Invalid request.'});
         const {data,error}=await rfqs().select('attachment_path,attachment_name,attachment_mime').eq('id',id).maybeSingle();if(error)throw error;
@@ -221,14 +222,56 @@ export default async function handler(req,res){
         return res.status(200).send(Buffer.from(await blob.arrayBuffer()));
       }
       if(path==='/admin/supplier-rfq'&&req.method==='GET'){
-        const [{data:s,error:se},{data:r,error:re}]=await Promise.all([
+        const [{data:s,error:se},{data:r,error:re},{data:q,error:qe}]=await Promise.all([
           suppliers().select('id,name,country,city,categories,email,whatsapp,website,source_url,notes').order('name').limit(1000),
-          rfqs().select('id,reference,part,brand,model,quantity,description,attachment_name,created_at,rkl_admin_supplier_rfq_recipients(id,supplier_id,supplier_name,channel,recipient,status,sent_at,response_note,updated_at)').order('created_at',{ascending:false}).limit(100)
-        ]);if(se)throw se;if(re)throw re;
-        return reply(res,200,{suppliers:s||[],rfqs:r||[]});
+          rfqs().select('id,reference,part,brand,model,quantity,description,attachment_name,created_at,rkl_admin_supplier_rfq_recipients(id,supplier_id,supplier_name,channel,recipient,status,sent_at,response_note,updated_at)').order('created_at',{ascending:false}).limit(100),
+          imageQueue().select('id,reference,status,attachment_name,send_authorized,allowed_supplier_ids,input_hints,analysis,matched_supplier_id,recipient_email,rfq_id,message,sent_at,next_follow_up_at,last_follow_up_at,follow_up_count,created_at,updated_at').order('created_at',{ascending:false}).limit(100)
+        ]);if(se)throw se;if(re)throw re;if(qe)throw qe;
+        return reply(res,200,{suppliers:s||[],rfqs:r||[],imageQueue:q||[]});
       }
       if(path==='/admin/supplier-rfq'&&req.method==='POST'){
         const b=req.body||{},action=str(b.action);
+        if(action==='queueImage'){
+          const a=b.attachment||{},name=str(a.name),type=str(a.type),base64=str(a.base64),h=b.input_hints||{};
+          if(!name||name.length>180||/[\r\n\u0000]/.test(name)||!['image/jpeg','image/png','image/webp'].includes(type)||!base64||base64.length>2796204||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))return reply(res,400,{message:'Use a JPEG, PNG, WebP image up to 2 MB.'});
+          const bytes=Buffer.from(base64,'base64'),magic=bytes.subarray(0,12),ok=type==='image/jpeg'?magic[0]===255&&magic[1]===216&&magic[2]===255:type==='image/png'?magic.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):magic.subarray(0,4).toString()==='RIFF'&& magic.subarray(8,12).toString()==='WEBP';
+          if(!bytes.length||bytes.length>2097152||!ok)return reply(res,400,{message:'Image type or size does not match.'});
+          const id=crypto.randomUUID(),sha256=crypto.createHash('sha256').update(bytes).digest('hex'),reference='RKL-RFQ-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+id.slice(0,8).toUpperCase();
+          const {data:duplicate,error:duplicateError}=await imageQueue().select('id,reference,status').eq('sha256',sha256).eq('created_by',actor.profile.id).not('status','in','("cancelled","failed","replied")').maybeSingle();if(duplicateError)throw duplicateError;
+          if(duplicate)return reply(res,200,{...duplicate,duplicate:true});
+          const authorized=b.send_authorized===true,ids=b.allowed_supplier_ids;
+          if(authorized&&(!Array.isArray(ids)||!ids.length||ids.length>1000||ids.some(x=>!uuid(x))||new Set(ids).size!==ids.length))return reply(res,400,{message:'Select at least one approved email supplier before authorizing sending.'});
+          let approved=[];
+          if(authorized){
+            const {data:matches,error:matchError}=await suppliers().select('id,name,email,source_url,notes').in('id',ids);if(matchError)throw matchError;
+            if(matches.length!==ids.length||matches.some(x=>!validEmail(x.email)||!x.source_url||!validUrl(x.source_url)))return reply(res,400,{message:'All authorized suppliers must have an email and a verified source.'});
+            approved=matches.map(({id,name,email})=>({id,name,email}));
+          }
+          const input_hints={part:str(h.part).slice(0,200),brand:str(h.brand).slice(0,100),model:str(h.model).slice(0,160),description:str(h.description).slice(0,1500),ocr_text:str(h.ocr_text).slice(0,2000),quantity:Number.isSafeInteger(Number(h.quantity))&&Number(h.quantity)>0&&Number(h.quantity)<=100000?Number(h.quantity):1};
+          const attachment_path='image-queue/'+id+'/attachment';
+          const {error:uploadError}=await storage().upload(attachment_path,bytes,{contentType:type,upsert:false});if(uploadError)throw uploadError;
+          const {error:queueError}=await imageQueue().insert({id,reference,sha256,attachment_name:name,attachment_mime:type,attachment_path,image_base64:bytes.toString('base64'),created_by:actor.profile.id,allowed_supplier_ids:approved.map(x=>x.id),approved_suppliers:approved,send_authorized:authorized,input_hints,status:'pending'});
+          if(queueError){await storage().remove([attachment_path]);if(queueError.code==='23505')return reply(res,409,{message:'This image is already in the queue.'});throw queueError;}
+          await audit(database,actor,'supplier_image_queue_create','rkl_supplier_image_queue',id,{authorized,allowed_count:approved.length});
+          return reply(res,201,{id,reference,status:'pending'});
+        }
+        if(action==='reviewImage'){
+          const id=str(b.id),supplier_id=str(b.supplier_id),part=str(b.part),brand=str(b.brand),model=str(b.model),description=str(b.description),quantity=Number(b.quantity);
+          if(!uuid(id)||!uuid(supplier_id)||b.send_authorized!==true||!part||part.length>200||brand.length>100||model.length>160||description.length>1500||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000)return reply(res,400,{message:'Review part details, quantity, and approved recipient.'});
+          const {data:s,error:se}=await suppliers().select('id,name,email,source_url').eq('id',supplier_id).maybeSingle();if(se)throw se;
+          if(!s||!validEmail(s.email)||!s.source_url||!validUrl(s.source_url))return reply(res,400,{message:'Selected supplier email requires a verified source.'});
+          const {data:q,error:qe}=await imageQueue().select('id,input_hints,status').eq('id',id).in('status',['needs_review','prepared']).maybeSingle();if(qe)throw qe;if(!q)return reply(res,409,{message:'Request cannot be reviewed now. Refresh its status.'});
+          const now=new Date().toISOString(),approved={id:s.id,name:s.name,email:s.email};
+          const {data:updated,error:ue}=await imageQueue().update({status:'pending',input_hints:{...q.input_hints,part,brand,model,description,quantity,reviewed:true},allowed_supplier_ids:[s.id],approved_suppliers:[approved],send_authorized:true,authorization_version:'image-rfq-v1-reviewed',message:'Requeued after admin review',lease_until:null,updated_at:now}).eq('id',id).eq('status',q.status).select('id').maybeSingle();
+          if(ue)throw ue;if(!updated)return reply(res,409,{message:'Request status changed. Refresh before continuing.'});
+          await audit(database,actor,'supplier_image_queue_review','rkl_supplier_image_queue',id,{supplier_id:s.id});return reply(res,200,{ok:true});
+        }
+        if(action==='cancelImage'){
+          const id=str(b.id);if(!uuid(id))return reply(res,400,{message:'Invalid image queue ID.'});
+          const {data,error}=await imageQueue().update({status:'cancelled',image_base64:null,send_authorized:false,message:'Cancelled by admin',updated_at:new Date().toISOString()}).eq('id',id).in('status',['pending','needs_review','prepared']).select('id').maybeSingle();
+          if(error)throw error;if(!data)return reply(res,409,{message:'This request is already processing or sent; refresh its status.'});
+          await audit(database,actor,'supplier_image_queue_cancel','rkl_supplier_image_queue',id);return reply(res,200,{ok:true});
+        }
         if(action==='saveSupplier'){
           const name=str(b.name),country=str(b.country),city=str(b.city),email=str(b.email),whatsapp=str(b.whatsapp).replace(/[ ()-]/g,''),website=str(b.website),source_url=str(b.source_url),notes=str(b.notes);const categories=Array.isArray(b.categories)?b.categories.map(str).filter(Boolean):[];
           if(!name||name.length>200||country.length>100||city.length>100||notes.length>1500||website.length>500||source_url.length>500||!validUrl(website)||!validUrl(source_url)||categories.length>20||categories.some(x=>x.length>80)||(email&&!validEmail(email))||(whatsapp&&!validWA(whatsapp))||(!email&&!whatsapp)||(b.id&&!uuid(b.id)))return reply(res,400,{message:'Check supplier name, contact information, and input lengths.'});
